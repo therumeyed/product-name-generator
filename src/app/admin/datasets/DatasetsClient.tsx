@@ -43,6 +43,13 @@ export default function DatasetsClient({ brands, datasets }: { brands: Brand[]; 
     const res = await fetch(`/api/admin/datasets/${id}/activate`, { method: "POST" });
     if (res.ok) location.reload(); else setError((await res.json().catch(() => ({}))).error ?? "Failed");
   }
+  async function remove(d: DS) {
+    if (!confirm(`Delete "${d.name}" and its ${d.accepted.toLocaleString()} keywords? This can't be undone.`)) return;
+    setBusy(true); setError("");
+    const res = await fetch(`/api/admin/datasets/${d.id}`, { method: "DELETE" });
+    setBusy(false);
+    if (res.ok) location.reload(); else setError((await res.json().catch(() => ({}))).error ?? "Delete failed");
+  }
   const volCols = Object.values(mapping).filter((t) => t === "volume").length;
 
   return (
@@ -95,7 +102,10 @@ export default function DatasetsClient({ brands, datasets }: { brands: Brand[]; 
             <td>{d.name}</td><td>{d.active ? "ACTIVE" : d.status}</td>
             <td>{d.accepted.toLocaleString()}{d.rejected + d.duplicate > 0 && <> · <a href={`/api/admin/datasets/${d.id}/rejections`}>{(d.rejected + d.duplicate).toLocaleString()} rejected</a></>}</td>
             <td>{d.created}</td>
-            <td>{!d.active && ["ready", "archived"].includes(d.status) && <button className="link" onClick={() => activate(d.id)}>{d.status === "archived" ? "Roll back to this" : "Activate"}</button>}</td>
+            <td>
+              {!d.active && ["ready", "archived"].includes(d.status) && <button className="link" onClick={() => activate(d.id)}>{d.status === "archived" ? "Roll back to this" : "Activate"}</button>}
+              {!d.active && <button className="link" style={{ marginLeft: 12 }} disabled={busy} onClick={() => remove(d)}>Delete</button>}
+            </td>
           </tr>
         ))}</tbody>
       </table>
