@@ -5,7 +5,7 @@ import { importKeywords } from "@/lib/keywords/import";
 import { combineVolumes, suggestMapping, validateMapping } from "@/lib/keywords/mapping";
 import { csvSafe, normalizeKeyword, parseNumber } from "@/lib/keywords/normalize";
 import { openCsv } from "@/lib/keywords/readers";
-import { activateDataset } from "@/lib/keywords/versions";
+import { activateDataset, deleteDataset } from "@/lib/keywords/versions";
 import { keywordEvidenceFor } from "@/lib/keywords/evidence";
 import { demandScore, scoreCandidate } from "@/lib/keywords/score";
 import { assertBrandAccess } from "@/lib/auth/guards";
@@ -173,5 +173,18 @@ describe("length words", () => {
     expect(scoreCandidate(mk("short black dress"), f)?.flags.join()).toMatch(/unsupported_attribute:short/);
     expect(scoreCandidate(mk("long black dress"), f)?.flags.join()).toMatch(/unsupported_attribute:long/);
     expect(scoreCandidate(mk("black midi dress"), f)?.flags).toEqual([]);
+  });
+});
+
+describe("deleting dataset versions", () => {
+  it("refuses the active version, deletes an inactive one with its keywords", async () => {
+    const v1 = await run("v1");
+    const v2 = await run("v2");
+    await activateDataset(v2.datasetId);
+    await expect(deleteDataset(v2.datasetId)).rejects.toThrow(/active/i);
+    await deleteDataset(v1.datasetId);
+    expect(await db.keywordDataset.findUnique({ where: { id: v1.datasetId } })).toBeNull();
+    expect(await db.keyword.count({ where: { datasetId: v1.datasetId } })).toBe(0);
+    expect(await db.keyword.count({ where: { datasetId: v2.datasetId } })).toBeGreaterThan(0);
   });
 });
